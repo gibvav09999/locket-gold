@@ -69,7 +69,14 @@ Phải thấy **`Apple Mobile Device Service`** ở trạng thái `Running`. Kh�
 
 ## 4. Soi IPA trước khi cài (30 giây, nên làm)
 
-Cần Python (nếu máy kia chưa có: `winget install Python.Python.3.12`).
+Cần Python 3.7+ (script `setup-windows.ps1` tự cài bản mới nhất: thử `Python.Python.3.14` → `3.13` → `3.12` → tải thẳng từ python.org nếu winget lỗi).
+
+Cài tay nếu cần:
+
+```powershell
+winget install --id Python.Python.3.14 --source winget --accept-package-agreements --accept-source-agreements
+# hoac tai tai python.org/downloads (nho tick "Add python.exe to PATH")
+```
 
 ```powershell
 python check_ipa.py "C:\duong\dan\Locket.ipa"
@@ -80,6 +87,8 @@ python check_ipa.py "C:\duong\dan\Locket.ipa"
 | Dòng | Ý nghĩa |
 |---|---|
 | `arch: arm64` | ✅ chạy được trên iPhone thật. Ra `x86_64`/`không phải Mach-O` → **đừng cài** |
+| **`cryptid=1`** | ❌ **Bản App Store còn mã hoá FairPlay** — ký lại xong mở là văng. Bỏ, tìm bản đã decrypt |
+| `cryptid=0` | ✅ Đã giải mã — cài được |
 | `bundle id` | `com.locket.Locket` = bản gốc; có `.mod`/tên khác = bản re-sign |
 | `profile hết hạn` | Ngày IPA được ký — Sideloadly sẽ ký lại nên không quan trọng |
 | `host lạ trong binary` | Danh sách domain app sẽ gọi. Thấy `evil-*`, IP lạ, `ngrok`, `t.me` → **bỏ** |

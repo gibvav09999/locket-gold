@@ -38,7 +38,7 @@ powershell -ExecutionPolicy Bypass -File .\setup-windows.ps1 -DoctorOnly
 powershell -ExecutionPolicy Bypass -File .\setup-windows.ps1 -IpaPath "C:\duong\dan\Locket.ipa"
 ```
 
-Script tự: xin quyền admin (UAC) → cài `Apple Mobile Device Support` (fallback iTunes → Apple Devices) → tải + cài Sideloadly (bỏ Mark-of-the-Web để SmartScreen không chặn) → cài Python → dò iPhone → in bảng **KẾT QUẢ** + lỗi cần sửa. Chạy lại nhiều lần vô hại.
+Script tự: xin quyền admin (UAC) → cài `Apple Mobile Device Support` (fallback iTunes → Apple Devices) → tải + cài Sideloadly (bỏ Mark-of-the-Web để SmartScreen không chặn) → cài Python (**thử 3.14 → 3.13 → 3.12 → tải thẳng python.org nếu winget lỗi**, bỏ qua được) → dò iPhone → in bảng **KẾT QUẢ** + lỗi cần sửa. Chạy lại nhiều lần vô hại.
 
 **Không muốn clone?** Chạy thẳng 1 dòng trên máy Windows kia (PowerShell):
 

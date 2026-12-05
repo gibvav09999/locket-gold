@@ -85,11 +85,12 @@ function Invoke-Elevate {
 function Test-Winget { return [bool](Get-Command winget -ErrorAction SilentlyContinue) }
 
 function Install-WingetPackage {
-    param([string]$Id, [string]$Source = 'winget')
+    param([string]$Id, [string]$Source = 'winget', [switch]$Force)
     if (-not (Test-Winget)) { return $false }
-    Write-Info "winget install $Id (source=$Source) ..."
+    Write-Info "winget install $Id (source=$Source)$(if ($Force) { ' --force' }) ..."
     $a = @('install', '--id', $Id, '--source', $Source, '--accept-package-agreements',
            '--accept-source-agreements', '--disable-interactivity', '-h')
+    if ($Force) { $a += '--force' }
     try {
         $out = & winget @a 2>&1
         $code = $LASTEXITCODE
@@ -99,6 +100,11 @@ function Install-WingetPackage {
         Write-Info "winget loi: $($_.Exception.Message)"
         return $false
     }
+}
+
+function Update-PathFromRegistry {
+    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
+                [Environment]::GetEnvironmentVariable('Path', 'User')
 }
 
 # ------------------------------------------------------------------ checks
@@ -126,14 +132,32 @@ function Get-ConnectedAppleDevice {
 }
 
 function Get-PythonExe {
-    foreach ($n in @('python', 'py')) {
+    # Tra ve object { Path, Version, Major, Minor } hoac $null.
+    # Bo qua stub WindowsApps\python.exe (chi mo Microsoft Store, khong phai Python that).
+    $cands = @()
+    foreach ($n in @('python', 'python3', 'py')) {
         $c = Get-Command $n -ErrorAction SilentlyContinue
-        if ($c) {
-            try {
-                $v = & $c.Source --version 2>&1
-                if ($v -match 'Python 3') { return $c.Source }
-            } catch { }
-        }
+        if ($c -and $c.Source -and $c.Source -notmatch '\\WindowsApps\\') { $cands += $c.Source }
+    }
+    $cands += @(
+        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python314\python.exe'),
+        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python313\python.exe'),
+        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'),
+        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python311\python.exe'),
+        'C:\Python314\python.exe', 'C:\Python313\python.exe',
+        'C:\Python312\python.exe', 'C:\Python311\python.exe'
+    )
+    foreach ($p in $cands) {
+        if (-not $p -or -not (Test-Path $p)) { continue }
+        try {
+            $v = (& $p --version 2>&1) -join ' '
+            if ($v -match 'Python (\d+)\.(\d+)') {
+                $maj = [int]$Matches[1]; $min = [int]$Matches[2]
+                if ($maj -eq 3 -and $min -ge 7) {
+                    return [pscustomobject]@{ Path = $p; Version = $v.Trim(); Major = $maj; Minor = $min }
+                }
+            }
+        } catch { }
     }
     return $null
 }
@@ -234,20 +258,70 @@ function Step-Sideloadly {
     return $false
 }
 
+function Get-PythonInstallerUrl {
+    # Lay link installer amd64 moi nhat tu python.org (khong phu thuoc winget).
+    $pinned = 'https://www.python.org/ftp/python/3.13.7/python-3.13.7-amd64.exe'
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $html = (Invoke-WebRequest -Uri 'https://www.python.org/downloads/windows/' -UseBasicParsing -TimeoutSec 30).Content
+        $m = [regex]::Matches($html, '/ftp/python/(3\.\d+\.\d+)/python-\1-amd64\.exe')
+        if ($m.Count -gt 0) {
+            $vers = $m | ForEach-Object { $_.Groups[1].Value } | Sort-Object { [version]$_ } -Unique
+            $latest = $vers[-1]
+            return "https://www.python.org/ftp/python/$latest/python-$latest-amd64.exe"
+        }
+    } catch { Write-Info "Khong doc duoc trang python.org: $($_.Exception.Message)" }
+    return $pinned
+}
+
 function Step-Python {
-    Write-Step '3/4  Python (de soi IPA bang check_ipa.py)'
+    Write-Step '3/4  Python (de soi IPA - tuy chon, khong bat buoc)'
 
     $py = Get-PythonExe
-    if ($py) { Write-Ok "Python: $py"; return $true }
+    if ($py) {
+        Write-Ok "Python $($py.Version)  ($($py.Path))"
+        if ($py.Minor -lt 10) { Write-Warn2 "Ban kha cu, nhung van du de chay check_ipa.py." }
+        return $true
+    }
     if ($DoctorOnly) { Write-Warn2 'Chua co Python (chi can khi muon soi IPA).'; return $false }
 
-    if (Install-WingetPackage -Id 'Python.Python.3.12') {
-        $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
-                    [Environment]::GetEnvironmentVariable('Path', 'User')
+    Write-Warn2 'Chua co Python -> thu cai, uu tien ban moi nhat...'
+
+    # 1) winget: thu tu moi -> cu, --force de nang cap ban cu
+    foreach ($id in @('Python.Python.3.14', 'Python.Python.3.13', 'Python.Python.3.12', 'Python.Python.3')) {
+        Install-WingetPackage -Id $id -Force | Out-Null
+        Update-PathFromRegistry
         $py = Get-PythonExe
-        if ($py) { Write-Ok "Python OK: $py"; $script:Fixed++; return $true }
+        if ($py) {
+            Write-Ok "Python $($py.Version) (winget: $id)"
+            $script:Fixed++
+            return $true
+        }
+        Write-Info "  -> $id khong dung duoc, thu goi khac..."
     }
-    Write-Warn2 'Khong cai duoc Python - bo qua, khong anh huong viec sideload.'
+
+    # 2) winget hong/khong co -> tai thang tu python.org
+    $url = Get-PythonInstallerUrl
+    $tmp = Join-Path $env:TEMP 'python-setup-amd64.exe'
+    Write-Info "winget khong cai duoc -> tai truc tiep: $url"
+    try {
+        Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing -TimeoutSec 300
+        Write-Info 'Dang cai Python (silent)...'
+        $p = Start-Process -FilePath $tmp -ArgumentList '/quiet', 'InstallAllUsers=0', 'PrependPath=1', 'Include_test=0' -PassThru -Wait
+        Write-Info "Installer exit: $($p.ExitCode)"
+        Update-PathFromRegistry
+        $py = Get-PythonExe
+        if ($py) {
+            Write-Ok "Python $($py.Version) (python.org)"
+            $script:Fixed++
+            return $true
+        }
+    } catch {
+        Write-Info "Tai/cai that bai: $($_.Exception.Message)"
+    }
+
+    Write-Warn2 'Khong cai duoc Python - BO QUA. Sideloadly van dung binh thuong.'
+    Write-Info 'Muon soi IPA: tai tay tai python.org/downloads (nho tick "Add python.exe to PATH").'
     return $false
 }
 
@@ -284,7 +358,7 @@ function Step-Ipa {
     if (-not $py) { Write-Warn2 'Can Python de soi IPA - bo qua.'; return }
 
     $env:PYTHONIOENCODING = 'utf-8'
-    & $py $checker $IpaPath
+    & $py.Path $checker $IpaPath
 }
 
 function Show-Doctor {
@@ -299,7 +373,7 @@ function Show-Doctor {
         [pscustomobject]@{ Muc = 'Quyen Administrator'; TrangThai = $(if (Test-Admin) { 'OK' } else { 'THIEU' }) }
         [pscustomobject]@{ Muc = 'Apple Mobile Device Service'; TrangThai = $(if ($svc) { "$($svc.Status)" } else { 'THIEU' }) }
         [pscustomobject]@{ Muc = 'Sideloadly'; TrangThai = $(if ($exe) { 'OK' } else { 'THIEU' }) }
-        [pscustomobject]@{ Muc = 'Python'; TrangThai = $(if ($py) { 'OK' } else { 'khong co (tuy chon)' }) }
+        [pscustomobject]@{ Muc = 'Python'; TrangThai = $(if ($py) { "$($py.Version)" } else { 'khong co (tuy chon)' }) }
         [pscustomobject]@{ Muc = 'iPhone ket noi'; TrangThai = $(if ($devs.Count -gt 0) { "$($devs.Count) thiet bi" } else { 'chua cam' }) }
     )
     $rows | Format-Table -AutoSize | Out-String | Write-Host
