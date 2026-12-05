@@ -54,6 +54,25 @@ https://raw.githubusercontent.com/gibvav09999/locket-gold/main/locket_gold.sgmod
 
 ---
 
+## 0.2 IPA tải sẵn (đã kiểm tra dùng được)
+
+**Tải:** https://github.com/gibvav09999/locket-gold/releases/download/v2.9.0-gold/Locket_2.9.0_Gold.ipa
+
+| Thuộc tính | Giá trị |
+|---|---|
+| Bundle id | `com.locket.Locket` |
+| Version | 2.9.0 (build 1) · min iOS 14.1 · arm64 |
+| **FairPlay** | **`cryptid=0` — đã giải mã, ký lại chạy được** |
+| Kích thước | 135.57 MB (142.152.317 bytes) |
+| SHA-256 | `A5E528E64DF941B8A221F1196A698C884D482011277628F249C0003B2786962B` |
+| Tweak nhúng | `AutoRevenueCat.dylib` (fake Gold), `blatantsPatch.dylib` |
+
+> File > 100 MB nên **không nằm trong git** (GitHub chặn) — nó là **Release asset** (giới hạn 2 GB/file).
+> Trước khi cài, chạy lại `python check_ipa.py Locket_2.9.0_Gold.ipa` và xác nhận `cryptid=0`.
+> Nguồn gốc: archive.org item `locket-2.9.0-gold`.
+
+---
+
 ## 1. Repo gốc có đúng 4 file — đây là nội dung thật
 
 | File | Kích thước | Chức năng |
