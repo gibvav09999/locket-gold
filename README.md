@@ -40,6 +40,18 @@ powershell -ExecutionPolicy Bypass -File .\setup-windows.ps1 -IpaPath "C:\duong\
 
 Script tự: xin quyền admin (UAC) → cài `Apple Mobile Device Support` (fallback iTunes → Apple Devices) → tải + cài Sideloadly (bỏ Mark-of-the-Web để SmartScreen không chặn) → cài Python → dò iPhone → in bảng **KẾT QUẢ** + lỗi cần sửa. Chạy lại nhiều lần vô hại.
 
+**Không muốn clone?** Chạy thẳng 1 dòng trên máy Windows kia (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/gibvav09999/locket-gold/main/setup-windows.ps1 -OutFile "$env:TEMP\setup-locket.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\setup-locket.ps1"
+```
+
+**Module iPhone dùng ngay (không cần sửa gì):**
+
+```
+https://raw.githubusercontent.com/gibvav09999/locket-gold/main/locket_gold.sgmodule
+```
+
 ---
 
 ## 1. Repo gốc có đúng 4 file — đây là nội dung thật

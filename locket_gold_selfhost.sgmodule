@@ -3,15 +3,15 @@
 #!category=Rewrite
 
 # 1) Sửa YOUR_HOST thành domain server bạn (KHÔNG kèm https://, KHÔNG có / cuối)
-# 2) Đổi YOUR_USER/YOUR_REPO nếu bạn fork repo này
-# 3) Bật MITM + cài & tin cậy CA của Surge/Shadowrocket
+#    Ví dụ: ending-priest-doe-charity.trycloudflare.com
+# 2) Bật MITM + cài & tin cậy CA của Surge/Shadowrocket
 
 [URL Rewrite]
 ^https?:\/\/api\.revenuecat\.com\/(.*)$ https://YOUR_HOST/$1 302
 
 [Script]
-# Lưới an toàn: nếu request nào lọt ra ngoài (chưa rewrite) thì vẫn vá JSON
-locket_gold_fallback = type=http-response, pattern=^https?:\/\/(api\.revenuecat\.com|api\.locketcamera\.com)\/.*, requires-body=true, max-size=-1, timeout=60, script-path=https://raw.githubusercontent.com/YOUR_USER/YOUR_REPO/main/locket_gold.js
+# Lưới an toàn: request nào lọt ra ngoài (chưa rewrite) thì vẫn vá JSON
+locket_gold_fallback = type=http-response, pattern=^https?:\/\/(api\.revenuecat\.com|api\.locketcamera\.com)\/.*, requires-body=true, max-size=-1, timeout=60, script-path=https://raw.githubusercontent.com/gibvav09999/locket-gold/main/locket_gold.js
 
 [MITM]
 hostname = %APPEND% api.revenuecat.com, api.locketcamera.com
