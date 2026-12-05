@@ -1,0 +1,9 @@
+node_modules/
+*.log
+current-url.txt
+ntfy-topic.txt
+_test_sample.ipa
+*.ipa
+.env
+.DS_Store
+Thumbs.db
