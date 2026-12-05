@@ -72,6 +72,50 @@ def read_provision(blob: bytes):
     return None
 
 
+def macho_cryptid(data: bytes):
+    """Tra LC_ENCRYPTION_INFO(_64) de biet binary con bi FairPlay ma hoa hay da giai ma.
+    Tra ve (cryptid, nguon) hoac None neu khong co load command nay."""
+    LC_ENCRYPTION_INFO, LC_ENCRYPTION_INFO_64 = 0x21, 0x2C
+
+    def scan(off, endian):
+        ncmds = struct.unpack(endian + "I", data[off + 16:off + 20])[0]
+        p = off + (32 if endian == "<" else 28)
+        for _ in range(min(ncmds, 4096)):
+            if p + 8 > len(data):
+                return None
+            cmd, cmdsize = struct.unpack(endian + "II", data[p:p + 8])
+            if cmd in (LC_ENCRYPTION_INFO, LC_ENCRYPTION_INFO_64):
+                if p + 20 <= len(data):
+                    cryptid = struct.unpack(endian + "I", data[p + 16:p + 20])[0]
+                    return cryptid
+                return -1
+            if cmdsize < 8:
+                return None
+            p += cmdsize
+        return None
+
+    m = data[:4]
+    if m in (b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe"):
+        return scan(0, "<")
+    if m in (b"\xfe\xed\xfa\xcf", b"\xfe\xed\xfa\xce"):
+        return scan(0, ">")
+    if m in (b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf"):
+        # FAT: quet tung slice, lay slice arm64 dau tien
+        n = struct.unpack(">I", data[4:8])[0]
+        p = 8
+        for _ in range(min(n, 8)):
+            if m == b"\xca\xfe\xba\xbe":
+                cputype, _sub, offset, _size, _align = struct.unpack(">iiIII", data[p:p + 20])
+                p += 20
+            else:
+                cputype, _sub, offset, _size, _align, _r = struct.unpack(">iiIIII", data[p:p + 24])
+                p += 24
+            if (cputype & 0xFFFFFFFF) == 0x0100000C:
+                return scan(offset, "<")
+        return None
+    return None
+
+
 URL_RE = re.compile(rb"https?://[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]{6,120}")
 IPV4_RE = re.compile(rb"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")
 BORING = ("apple.com", "icloud.com", "mzstatic.com", "crashlytics", "googleapis.com",
@@ -141,6 +185,17 @@ def main(path):
             say(OK if "arm64" in arch else BAD, f"Binary chính: {exe}  |  arch: {arch}")
             if "arm64" not in arch:
                 say(BAD, "Không có arm64 -> không chạy được trên iPhone thật.")
+
+            crypt = macho_cryptid(data)
+            if crypt is None:
+                say(OK, "Không có LC_ENCRYPTION_INFO -> binary không bị FairPlay (dùng được).")
+            elif crypt == 0:
+                say(OK, "cryptid=0 -> binary đã giải mã (decrypted) -> Sideloadly ký lại chạy được.")
+            elif crypt == -1:
+                say(WARN, "Có LC_ENCRYPTION_INFO nhưng không đọc được cryptid.")
+            else:
+                say(BAD, f"cryptid={crypt} -> binary CÒN bị FairPlay mã hoá (bản tải từ App Store). "
+                         "Ký lại bằng Apple ID free sẽ văng ngay khi mở. Cần bản đã decrypt (dump từ máy jailbreak).")
             # scan strings
             hosts = collections.Counter()
             for m in URL_RE.finditer(data):
@@ -151,7 +206,7 @@ def main(path):
                 h = re.sub(r"^https?://", "", u).split("/")[0].split(":")[0].lower()
                 if h and not any(b in h for b in BORING):
                     hosts[h] += 1
-            ips = {ip.decode() for ip in IPV4_RE.findall(data)}
+            ips = {ip.decode() for ip in IPV4_RE.findall(data)} - {"0.0.0.0", "127.0.0.1", "255.255.255.255"}
             if hosts:
                 print("       host lạ trong binary:")
                 for h, c in hosts.most_common(12):
@@ -187,7 +242,10 @@ def main(path):
 
     # ---- file đáng ngờ
     susp = [n for n in names if re.search(r"(?i)\.(dylib|deb|sh|py|plist\.bak)$|/Frameworks/.*\.framework/[A-Za-z]+$", n)]
-    dylibs = [n for n in susp if n.endswith(".dylib")]
+    SYS_LIB = ("libswift", "libobjc", "libsystem", "libc++", "libsqlite", "libz.", "libiconv",
+               "libcodedirectory", "libdispatch", "libnetwork", "libboringssl")
+    dylibs = [n for n in susp
+              if n.endswith(".dylib") and not os.path.basename(n).lower().startswith(SYS_LIB)]
     if dylibs:
         say(WARN, f"Có {len(dylibs)} dylib nhúng (tweak injection): " + ", ".join(os.path.basename(d) for d in dylibs[:5]))
 
