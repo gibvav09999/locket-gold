@@ -72,6 +72,8 @@ Thiếu bước này app cài xong **mở ra văng ngay**, không báo lỗi gì
 
 **iOS 15 trở xuống:** không có mục này, không cần bật.
 
+> **Không có lệnh/tool nào bật hộ được.** Đây là chốt bảo mật của Apple: máy tính kết nối cáp **không được phép** tự bật debug trên iPhone, nên chỉ bấm tay trên máy. `pymobiledevice3`, `libimobiledevice`, `devicectl` đều chỉ **đọc** được trạng thái (`DeveloperModeStatus`), không ghi. Chỉ máy đã jailbreak mới sửa được bằng root.
+
 ### 3.2 Không thấy mục "Chế độ nhà phát triển"
 
 Mục này **bị ẩn** cho tới khi iOS phát hiện môi trường phát triển. Cách làm hiện ra:
