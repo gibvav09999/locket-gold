@@ -61,9 +61,32 @@ Phải thấy **`Apple Mobile Device Service`** ở trạng thái `Running`. Kh�
 
 ## 3. Chuẩn bị iPhone (làm 1 lần)
 
-1. `Cài đặt → Quyền riêng tư & Bảo mật → Chế độ nhà phát triển` → **bật** → khởi động lại máy.
-   (iOS 16+ bắt buộc. Thiếu bước này app cài xong mở ra văng ngay.)
-2. Cắm cáp vào máy Windows → iPhone hỏi **"Tin cậy máy tính này?"** → **Tin cậy** → nhập mật khẩu máy.
+### 3.1 Bật Chế độ nhà phát triển (iOS 16 trở lên — bắt buộc)
+
+Thiếu bước này app cài xong **mở ra văng ngay**, không báo lỗi gì.
+
+1. `Cài đặt` → `Quyền riêng tư & Bảo mật` (Privacy & Security)
+2. Cuộn xuống **gần cuối trang** → `Chế độ nhà phát triển` (Developer Mode)
+3. Bật công tắc → iOS hiện cảnh báo → `Khởi động lại` (Restart)
+4. Máy khởi động lại → mở khoá → iOS hỏi **"Bật Chế độ nhà phát triển?"** → bấm `Bật` (Turn On) → nhập mật khẩu máy
+
+**iOS 15 trở xuống:** không có mục này, không cần bật.
+
+### 3.2 Không thấy mục "Chế độ nhà phát triển"
+
+Mục này **bị ẩn** cho tới khi iOS phát hiện môi trường phát triển. Cách làm hiện ra:
+
+| Cách | Làm gì |
+|---|---|
+| **A. Cài app dev trước** (dễ nhất) | Cứ chạy Sideloadly cài IPA như bình thường → cài xong mục sẽ xuất hiện → bật → restart → mở app |
+| B. Cắm máy tính có Xcode | Kết nối iPhone với Mac cài Xcode, build 1 app bất kỳ |
+| C. AltStore / SideStore | Cài AltStore, nó tự mount developer disk image → mục hiện ra |
+
+Vẫn không thấy sau khi làm A → `Cài đặt → Cài đặt chung → Chuyển/Cài đặt lại`? **Đừng.** Thử: restart máy → cắm lại cáp → chạy Sideloadly lần nữa. Máy do công ty/quản lý (MDM/supervised) có thể **bị chặn vĩnh viễn** — kiểm tra `Cài đặt → Cài đặt chung → VPN & Quản lý thiết bị` xem có profile quản lý không.
+
+### 3.3 Tin cậy máy tính
+
+Cắm cáp vào máy Windows → iPhone hỏi **"Tin cậy máy tính này?"** → **Tin cậy** → nhập mật khẩu máy.
 
 ---
 
